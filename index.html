@@ -4,13 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>صانع العداد الدائري</title>
-<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Tajawal:wght@400;500;700;800;900&family=Almarai:wght@400;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Noto+Kufi+Arabic:wght@400;500;600;700;800;900&family=Changa:wght@400;500;600;700;800&family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
 :root{--bg:#0e141b;--card:#161f29;--line:#263241;--fg:#eef2f6;--mut:#8b9bab;--acc:#2f80ed}
 @media (prefers-color-scheme: light){:root{--bg:#f3f5f8;--card:#fff;--line:#e2e7ee;--fg:#16212c;--mut:#6a7987}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font-family:Tajawal,system-ui,sans-serif;font-size:15px}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Cairo,Tajawal,system-ui,sans-serif;font-size:15px}
+.fontpick{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.fontpick button{border:1px solid var(--line);background:var(--bg);color:var(--fg);font-size:19px;padding:10px 6px;border-radius:10px;cursor:pointer}
+.fontpick button.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
 header{padding:18px 20px 6px;max-width:1100px;margin:auto}
 h1{margin:0;font-size:22px;font-weight:800}
 header p{margin:4px 0 0;color:var(--mut)}
@@ -98,6 +101,12 @@ input[type=range]{width:100%;accent-color:var(--acc)}
     </div>
 
     <div class="sec">
+      <h2>نوع الخط</h2>
+      <div class="fontpick" id="fontpick"></div>
+      <div class="f" style="margin-top:10px"><label>سماكة الخط</label><div class="seg" data-k="fw"><button data-v="400">عادي</button><button data-v="600">متوسط</button><button data-v="700">عريض</button><button data-v="800">أعرض</button></div></div>
+    </div>
+
+    <div class="sec">
       <h2>الألوان</h2>
       <div class="grid">
         <div class="f full"><label>لون الدائرة</label>
@@ -131,9 +140,13 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 const $=id=>document.getElementById(id);
 const S=1080, cv=$('cv'), ctx=cv.getContext('2d');
 const SWATCH=['#2f80ed','#27ae60','#f2994a','#eb5757','#9b51e0','#f2c94c','#00b8d9','#ffffff','#111111','#c9a227'];
-const DEF={value:'2450000',unit:'ريال',title:'',dec:'0',digits:'en',sep:'1',ring:'#2f80ed',text:'#ffffff',track:'#ffffff',trackA:22,thick:9,nsize:100,dur:3,hold:1.5,ease:'out',ringMode:'fill',fps:'30'};
+const DEF={value:'2450000',unit:'ريال',title:'',dec:'0',digits:'en',sep:'1',ring:'#2f80ed',text:'#ffffff',track:'#ffffff',trackA:22,thick:9,nsize:100,dur:3,hold:1.5,ease:'out',ringMode:'fill',fps:'30',font:'Cairo',fw:'700'};
+const FONTS=['Cairo','Tajawal','Almarai','IBM Plex Sans Arabic','Noto Kufi Arabic','Changa','Readex Pro'];
+const FN=(size,w)=>`${w||o.fw} ${size}px "${o.font}", Cairo, sans-serif`;
+function loadFont(){return document.fonts?Promise.all([document.fonts.load(FN(100)),document.fonts.load(FN(60))]).catch(()=>{}):Promise.resolve()}
 const store={get(){try{return JSON.parse(localStorage.getItem('cm_opts')||'null')}catch(e){return null}},set(v){try{localStorage.setItem('cm_opts',JSON.stringify(v))}catch(e){}}};
 let o=Object.assign({},DEF,store.get()||{});
+FONTS.forEach(f=>{const b=document.createElement('button');b.textContent=f+' · ٢٤٥';b.style.fontFamily=`"${f}"`;b.style.fontWeight='700';b.dataset.v=f;b.onclick=()=>{o.font=f;changed()};$('fontpick').appendChild(b)});
 
 /* ---------- UI binding ---------- */
 const textIds=['value','unit','title','dec','digits','dur','hold'];
@@ -143,9 +156,10 @@ function syncUI(){
   rangeIds.forEach(k=>$(k).value=o[k]);
   ['ring','text','track'].forEach(k=>{$(k).value=o[k];$(k+'H').value=o[k]});
   document.querySelectorAll('.seg').forEach(s=>s.querySelectorAll('button').forEach(b=>b.classList.toggle('on',String(o[s.dataset.k])===b.dataset.v)));
+  document.querySelectorAll('#fontpick button').forEach(b=>b.classList.toggle('on',b.dataset.v===o.font));
   $('taV').textContent=o.trackA+'%';$('thV').textContent=o.thick;$('nsV').textContent=o.nsize+'%';
 }
-function changed(){store.set(o);syncUI();if(!playing)render(1)}
+function changed(){store.set(o);syncUI();if(!playing)render(1);loadFont().then(()=>{if(!playing)render(1)})}
 textIds.forEach(k=>$(k).addEventListener('input',e=>{o[k]=e.target.value;changed()}));
 rangeIds.forEach(k=>$(k).addEventListener('input',e=>{o[k]=+e.target.value;changed()}));
 ['ring','text','track'].forEach(k=>{
@@ -169,7 +183,7 @@ function fmt(v){
 function rgba(h,a){const n=parseInt(h.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`}
 // draw digits in fixed-width cells so the number doesn't wobble while counting
 function drawNumber(str,cx,cy,size){
-  ctx.font=`800 ${size}px Tajawal, sans-serif`;
+  ctx.font=FN(size);
   const digs=o.digits==='ar'?AR:'0123456789';
   let cell=0;for(const d of digs)cell=Math.max(cell,ctx.measureText(d).width);
   const w=ch=>digs.includes(ch)?cell:ctx.measureText(ch).width;
@@ -180,7 +194,7 @@ function drawNumber(str,cx,cy,size){
 }
 function fitSize(str,maxW,start){
   let size=start;const digs=o.digits==='ar'?AR:'0123456789';
-  while(size>30){ctx.font=`800 ${size}px Tajawal, sans-serif`;let cell=0;for(const d of digs)cell=Math.max(cell,ctx.measureText(d).width);
+  while(size>30){ctx.font=FN(size);let cell=0;for(const d of digs)cell=Math.max(cell,ctx.measureText(d).width);
     let t=0;for(const ch of str)t+=digs.includes(ch)?cell:ctx.measureText(ch).width;if(t<=maxW)return size;size-=4}
   return size;
 }
@@ -203,8 +217,8 @@ function render(t,bg){
   ctx.fillStyle=o.text;
   drawNumber(fmt(tv*p),cx,ny,size);
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.direction='rtl';
-  if(hasT){ctx.font=`700 ${sub}px Tajawal, sans-serif`;let fs=sub;while(ctx.measureText(o.title).width>inner&&fs>20){fs-=2;ctx.font=`700 ${fs}px Tajawal, sans-serif`}ctx.fillText(o.title,cx,ny-size*0.66-fs*0.6)}
-  if(hasU){ctx.font=`500 ${sub}px Tajawal, sans-serif`;ctx.fillText(o.unit,cx,ny+size*0.58+sub*0.35)}
+  if(hasT){ctx.font=FN(sub);let fs=sub;while(ctx.measureText(o.title).width>inner&&fs>20){fs-=2;ctx.font=FN(fs)}ctx.fillText(o.title,cx,ny-size*0.66-fs*0.6)}
+  if(hasU){ctx.font=FN(sub);ctx.fillText(o.unit,cx,ny+size*0.58+sub*0.35)}
   ctx.direction='ltr';
 }
 
@@ -218,18 +232,12 @@ function play(){
 $('play').onclick=play;
 
 /* ---------- export ---------- */
-let dl=null;
-(async()=>{try{dl=window.claude?await window.claude.use('downloads'):null}catch(e){dl=null}})();
 function status(msg,prog){$('st').textContent=msg;$('bar').style.display=prog==null?'none':'block';if(prog!=null)$('barI').style.width=(prog*100)+'%'}
 function busy(b){['exGif','exAlpha','exGreen','exPng','play'].forEach(id=>$(id).disabled=b)}
 function fname(ext){const base=(o.title.trim()||o.unit.trim()||'عداد').replace(/[\\/:*?"<>|]/g,'')+'_'+String(o.value).replace(/[^\d.]/g,'');return base+'.'+ext}
 async function save(blob,ext){
-  if(!dl){try{dl=window.claude?await window.claude.use('downloads'):null}catch(e){}}
-  if(!dl){ // outside claude.ai: plain browser download
-    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fname(ext);document.body.appendChild(a);a.click();
-    setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);status('تم ✓');return}
-  try{await dl.save({filename:fname(ext),data:blob});status('تم ✓')}
-  catch(e){const c=e&&e.code;status(c==='declined'?'تم إلغاء التنزيل.':c==='too_large'?'الملف كبير، جرّب مدة أقصر.':'ما قدرت أنزّل الملف ('+(c||'خطأ')+').')}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fname(ext);document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);status('تم ✓');
 }
 async function recordVideo(bg){
   const types=bg?['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm']:['video/webm;codecs=vp9','video/webm;codecs=vp8'];
@@ -268,7 +276,7 @@ async function exportPng(){
   render(1);busy(false);
   await save(blob,'zip');
 }
-/* ---------- transparent GIF (works on iPhone; Canva accepts GIF transparency) ---------- */
+/* ---------- transparent GIF ---------- */
 function lzwEncode(idx,out){
   const MIN=8,CLEAR=256,EOI=257;let size=9,next=258,table=new Map(),cur=0,shift=0;const buf=[];
   const emit=c=>{cur|=c<<shift;shift+=size;while(shift>=8){buf.push(cur&255);cur>>>=8;shift-=8}};
@@ -286,7 +294,6 @@ async function exportGif(){
   const G=+($('gifSize')?.value||720),FPSG=25,nA=Math.max(2,Math.round(+o.dur*FPSG)),holdCs=Math.min(65535,Math.round(Math.max(+o.hold,30)*100));
   const oc=document.createElement('canvas');oc.width=oc.height=G;const ox=oc.getContext('2d',{willReadFrequently:true});
   const grab=t=>{render(t);ox.clearRect(0,0,G,G);ox.drawImage(cv,0,0,G,G);return ox.getImageData(0,0,G,G).data};
-  // palette from sample frames (4-bit bins, averaged)
   const cnt=new Float64Array(4096),sr=new Float64Array(4096),sg=new Float64Array(4096),sb=new Float64Array(4096);
   for(const t of [0,.2,.4,.6,.8,1]){const d=grab(t);for(let i=0;i<d.length;i+=4){if(d[i+3]<128)continue;const k=(d[i]>>4)<<8|(d[i+1]>>4)<<4|(d[i+2]>>4);cnt[k]++;sr[k]+=d[i];sg[k]+=d[i+1];sb[k]+=d[i+2]}}
   const bins=[...cnt.keys()].filter(k=>cnt[k]>0).sort((a,b)=>cnt[b]-cnt[a]).slice(0,255);
@@ -295,7 +302,7 @@ async function exportGif(){
   for(let k=0;k<4096;k++){const r=(k>>8)*17,g=(k>>4&15)*17,b=(k&15)*17;let best=1,bd=1e9;for(let p=1;p<=bins.length;p++){const q=pal[p],dd=(q[0]-r)**2+(q[1]-g)**2+(q[2]-b)**2;if(dd<bd){bd=dd;best=p}}lut[k]=best}
   const out=[];const str=s=>{for(const c of s)out.push(c.charCodeAt(0))},u16=v=>out.push(v&255,v>>8&255);
   str('GIF89a');u16(G);u16(G);out.push(0xF7,0,0);pal.forEach(c=>out.push(c[0],c[1],c[2]));
-  out.push(0x21,0xFF,0x0B);str('NETSCAPE2.0');out.push(3,1,0,0,0);   // loop marker: apps treat the GIF as animated
+  out.push(0x21,0xFF,0x0B);str('NETSCAPE2.0');out.push(3,1,0,0,0);
   const idx=new Uint8Array(G*G);
   for(let f=0;f<nA;f++){
     const d=grab(f/(nA-1));
@@ -317,7 +324,7 @@ if(!(window.MediaRecorder&&MediaRecorder.isTypeSupported&&(MediaRecorder.isTypeS
   $('exAlpha').querySelector('small').textContent='متصفحك الحالي ما يدعم الفيديو الشفاف. افتح الصفحة من Chrome أو Edge';
 
 syncUI();
-(document.fonts?document.fonts.load('800 100px Tajawal').then(()=>document.fonts.load('500 60px Tajawal')):Promise.resolve()).catch(()=>{}).then(()=>{render(1);setTimeout(play,300)});
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(loadFont).then(()=>{render(1);setTimeout(play,300)});
 render(1);
 </script>
 </body>
